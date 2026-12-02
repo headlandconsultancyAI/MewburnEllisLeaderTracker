@@ -21,9 +21,15 @@ WAIT_MINUTES = 45
 
 
 def session():
-    token = os.environ.get("APIFY_TOKEN")
+    # Tidy up a pasted token: stray spaces or line breaks, quotes, or a "Bearer " prefix.
+    token = (os.environ.get("APIFY_TOKEN") or "").strip().strip('"').strip("'").strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
     if not token:
         sys.exit("APIFY_TOKEN isn't set. Add it under Settings > Secrets and variables > Actions.")
+    if any(c.isspace() for c in token):
+        sys.exit("APIFY_TOKEN has a space or line break in the middle. Copy it again from Apify Console "
+                 "(Settings > API & Integrations) and paste it into the secret on its own.")
     s = requests.Session()
     s.headers["Authorization"] = f"Bearer {token}"
     return s
@@ -45,7 +51,7 @@ def main():
     ap.add_argument("--last-run", action="store_true",
                     help="Use the task's last successful run instead of starting a new one")
     args = ap.parse_args()
-    task = args.task.strip().replace("/", "~")
+    task = args.task.strip().strip('"').strip("'").strip().replace("/", "~")
     s = session()
 
     if args.last_run:
