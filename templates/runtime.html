@@ -1,0 +1,33 @@
+<script>
+/* Small stand-in for the Claude dashboard runtime: loads the embedded data,
+   runs each dash.calc on demand and redraws on resize. */
+(function () {
+  var raw = JSON.parse(document.getElementById('me-data').textContent);
+  var sets = {};
+  Object.keys(raw).forEach(function (id) {
+    var cols = raw[id].columns;
+    sets[id] = raw[id].rows.map(function (r) { var o = {}; cols.forEach(function (c, i) { o[c] = r[i]; }); return o; });
+  });
+  var calcs = {}, cache = {}, listeners = [];
+  function data(id) {
+    if (sets[id]) return { status: 'ok', data: sets[id], columns: raw[id].columns, refreshing: false, meta: [] };
+    var c = calcs[id];
+    if (!c) return { status: 'missing', data: [], refreshing: false, meta: [] };
+    if (!(id in cache)) cache[id] = c.fn.apply(null, c.inputs.map(function (i) { return data(i).data; }));
+    return { status: 'ok', data: cache[id], refreshing: false, meta: [] };
+  }
+  var timer;
+  window.addEventListener('resize', function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { listeners.forEach(function (fn) { fn(); }); }, 120);
+  });
+  window.dash = {
+    calc: function (id, o) { calcs[id] = o; },
+    data: data,
+    onData: function (fn) { listeners.push(fn); fn(); },
+    setLink: function (name) { try { history.replaceState(null, '', '#' + name); } catch (e) {} },
+    refresh: function () {}, params: function () { return {}; }, setParams: function () {}, resetParams: function () {},
+    colors: ['#8F4D6C', '#FF99CC', '#5A5C61', '#8C8A88', '#B7B8B9', '#F0CBD9', '#2E2F33', '#C46A95']
+  };
+})();
+</script>
